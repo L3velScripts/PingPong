@@ -1,0 +1,1421 @@
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local CoreGui = game:GetService("CoreGui")
+
+local player = Players.LocalPlayer
+local PlayerGui = player:WaitForChild("PlayerGui")
+
+-- ──────────────────────────────────────────────────
+-- PREVENCIÓN DE DUPLICADOS Y NOTIFICACIÓN DE ERROR
+-- ──────────────────────────────────────────────────
+if PlayerGui:FindFirstChild("L3velReedemerGui") then
+	local vonGui = Instance.new("ScreenGui")
+	vonGui.Name = "L3velReedemerAlreadyRunning"
+	vonGui.ResetOnSpawn = false
+	vonGui.IgnoreGuiInset = true
+	vonGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	vonGui.Parent = PlayerGui
+
+	local bg2Color = Color3.fromRGB(22, 32, 50)
+	local accentColor = Color3.fromRGB(60, 130, 230)
+	local accentSecColor = Color3.fromRGB(120, 180, 255)
+	local textPriColor = Color3.fromRGB(220, 235, 255)
+
+	local badgeFrame = Instance.new("Frame")
+	badgeFrame.Size = UDim2.new(0, 260, 0, 60)
+	badgeFrame.Position = UDim2.new(1, 20, 1, -160)
+	badgeFrame.BackgroundColor3 = Color3.fromRGB(10, 14, 22)
+	badgeFrame.BackgroundTransparency = 0.05
+	badgeFrame.Parent = vonGui
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0, 8)
+	corner.Parent = badgeFrame
+
+	local stroke = Instance.new("UIStroke")
+	stroke.Color = accentColor
+	stroke.Thickness = 1.5
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Parent = badgeFrame
+
+	local iconFrame = Instance.new("Frame")
+	iconFrame.Size = UDim2.new(0, 42, 0, 42)
+	iconFrame.Position = UDim2.new(0, 9, 0.5, -21)
+	iconFrame.BackgroundColor3 = bg2Color
+	iconFrame.Parent = badgeFrame
+
+	local iconCorner = Instance.new("UICorner")
+	iconCorner.CornerRadius = UDim.new(0, 8)
+	iconCorner.Parent = iconFrame
+
+	local iconLabel = Instance.new("TextLabel")
+	iconLabel.Size = UDim2.new(1, 0, 1, 0)
+	iconLabel.BackgroundTransparency = 1
+	iconLabel.Font = Enum.Font.GothamBold
+	iconLabel.TextSize = 22
+	iconLabel.TextColor3 = accentSecColor
+	iconLabel.Text = "🚫"
+	iconLabel.Parent = iconFrame
+
+	local badgeTitle = Instance.new("TextLabel")
+	badgeTitle.Size = UDim2.new(1, -62, 0, 16)
+	badgeTitle.Position = UDim2.new(0, 58, 0, 10)
+	badgeTitle.BackgroundTransparency = 1
+	badgeTitle.Font = Enum.Font.GothamBlack
+	badgeTitle.TextSize = 11
+	badgeTitle.TextColor3 = accentSecColor
+	badgeTitle.TextXAlignment = Enum.TextXAlignment.Left
+	badgeTitle.Text = "Error"
+	badgeTitle.Parent = badgeFrame
+
+	local badgeDesc = Instance.new("TextLabel")
+	badgeDesc.Size = UDim2.new(1, -64, 0, 26)
+	badgeDesc.Position = UDim2.new(0, 58, 0, 24)
+	badgeDesc.BackgroundTransparency = 1
+	badgeDesc.Font = Enum.Font.GothamBold
+	badgeDesc.TextSize = 11
+	badgeDesc.TextColor3 = textPriColor
+	badgeDesc.TextXAlignment = Enum.TextXAlignment.Left
+	badgeDesc.TextWrapped = true
+	badgeDesc.Text = "Already executed"
+	badgeDesc.Parent = badgeFrame
+
+	task.spawn(function()
+		TweenService:Create(badgeFrame, TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Position = UDim2.new(1, -270, 1, -160)
+		}):Play()
+		task.wait(2)
+		local tweenOut = TweenService:Create(badgeFrame, TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
+			Position = UDim2.new(1, 20, 1, -160)
+		})
+		tweenOut:Play()
+		tweenOut.Completed:Connect(function()
+			vonGui:Destroy()
+		end)
+	end)
+	return
+end
+
+-- Instanciación principal de la GUI
+local vonGui = Instance.new("ScreenGui")
+vonGui.Name = "L3velReedemerGui"
+vonGui.ResetOnSpawn = false
+vonGui.IgnoreGuiInset = true
+vonGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+vonGui.Parent = PlayerGui
+
+-- ──────────────────────────────────────────────────
+-- CONFIGURACIÓN PERSISTENTE
+-- ──────────────────────────────────────────────────
+local CFG_PATH = "l3vel_reedemer_config.json"
+local cfg = {
+	captureCount = 3,
+	posX = nil,
+	posY = nil,
+	minimized = false,
+	activeTab = 1,
+	executionCount = 0,
+}
+
+local function saveConfig()
+	if not writefile then return end
+	pcall(writefile, CFG_PATH, HttpService:JSONEncode(cfg))
+end
+
+local function loadConfig()
+	if not (readfile and isfile and isfile(CFG_PATH)) then return end
+	local ok, dec = pcall(function() return HttpService:JSONDecode(readfile(CFG_PATH)) end)
+	if ok and type(dec) == "table" then
+		for k, v in pairs(dec) do cfg[k] = v end
+	end
+end
+
+loadConfig()
+cfg.executionCount = (cfg.executionCount or 0) + 1
+saveConfig()
+
+-- ──────────────────────────────────────────────────
+-- PALETA DE COLORES Y UTILIDADES UI
+-- ──────────────────────────────────────────────────
+local C = {
+	bg0 = Color3.fromRGB(10, 14, 22),
+	bg1 = Color3.fromRGB(15, 22, 34),
+	bg2 = Color3.fromRGB(22, 32, 50),
+	bg3 = Color3.fromRGB(18, 26, 40),
+	pressed = Color3.fromRGB(10, 16, 26),
+	border = Color3.fromRGB(45, 90, 160),
+	accent = Color3.fromRGB(60, 130, 230),
+	accentSec = Color3.fromRGB(120, 180, 255),
+	activeTabText = Color3.fromRGB(240, 248, 255),
+	statusRed = Color3.fromRGB(230, 50, 50),
+	statusGreen = Color3.fromRGB(50, 205, 50),
+	textPri = Color3.fromRGB(220, 235, 255),
+	textMuted = Color3.fromRGB(110, 135, 170),
+	inputBg = Color3.fromRGB(12, 18, 28),
+	tweenFast = TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+	tweenMed = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+}
+
+local function corner(p, r)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = r or UDim.new(0, 8)
+	c.Parent = p
+end
+
+local function stroke(p, color, thickness)
+	local s = Instance.new("UIStroke")
+	s.Color = color or C.border
+	s.Thickness = thickness or 1.2
+	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	s.Parent = p
+end
+
+local function addPressEffect(btn, targetFrame, getNormalColor)
+	targetFrame = targetFrame or btn
+	btn.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			TweenService:Create(targetFrame, C.tweenFast, {BackgroundColor3 = C.pressed}):Play()
+		end
+	end)
+	btn.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			local normColor = (type(getNormalColor) == "function" and getNormalColor()) or getNormalColor or C.bg2
+			TweenService:Create(targetFrame, C.tweenFast, {BackgroundColor3 = normColor}):Play()
+		end
+	end)
+end
+
+local function fireConnections(signal, ...)
+	if typeof(firesignal) == "function" then
+		pcall(firesignal, signal, ...)
+		return true
+	end
+	if typeof(getconnections) ~= "function" then return false end
+	local ok, connections = pcall(getconnections, signal)
+	if not ok or type(connections) ~= "table" then return false end
+	local args = table.pack(...)
+	local fired = false
+	for _, connection in ipairs(connections) do
+		local fireOk = pcall(function()
+			if connection.Enabled ~= false then
+				if args.n > 0 then
+					connection:Fire(table.unpack(args, 1, args.n))
+				else
+					connection:Fire(true)
+				end
+			end
+		end)
+		fired = fired or fireOk
+	end
+	return fired
+end
+
+-- ──────────────────────────────────────────────────
+-- FASE INTRODUCCIÓN
+-- ──────────────────────────────────────────────────
+local function playIntro()
+	local introGui = Instance.new("ScreenGui")
+	introGui.Name = "L3velIntroGui"
+	introGui.ResetOnSpawn = false
+	introGui.IgnoreGuiInset = true
+	introGui.DisplayOrder = 99999
+	introGui.Parent = PlayerGui
+
+	local bgFrame = Instance.new("Frame")
+	bgFrame.Size = UDim2.new(1, 0, 1, 0)
+	bgFrame.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	bgFrame.BackgroundTransparency = 1
+	bgFrame.BorderSizePixel = 0
+	bgFrame.Parent = introGui
+
+	local logoImg = Instance.new("ImageLabel")
+	logoImg.Size = UDim2.new(0, 160, 0, 160)
+	logoImg.AnchorPoint = Vector2.new(0.5, 0.5)
+	logoImg.Position = UDim2.new(0.5, 0, 0.42, 0)
+	logoImg.BackgroundTransparency = 1
+	logoImg.Image = "rbxassetid://86089917311310"
+	logoImg.ImageTransparency = 1
+	logoImg.Parent = bgFrame
+
+	local loadLabel = Instance.new("TextLabel")
+	loadLabel.Size = UDim2.new(0, 500, 0, 30)
+	loadLabel.AnchorPoint = Vector2.new(0.5, 0.5)
+	loadLabel.Position = UDim2.new(0.5, 0, 0.42, 110)
+	loadLabel.BackgroundTransparency = 1
+	loadLabel.Font = Enum.Font.GothamBold
+	loadLabel.TextSize = 22
+	loadLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	loadLabel.TextTransparency = 1
+	loadLabel.Text = "Level Is Loading..."
+	loadLabel.Parent = bgFrame
+
+	local barBg = Instance.new("Frame")
+	barBg.Size = UDim2.new(0, 700, 0, 16)
+	barBg.AnchorPoint = Vector2.new(0.5, 0.5)
+	barBg.Position = UDim2.new(0.5, 0, 0.42, 150)
+	barBg.BackgroundColor3 = C.bg2
+	barBg.BackgroundTransparency = 1
+	barBg.BorderSizePixel = 0
+	barBg.Parent = bgFrame
+	corner(barBg, UDim.new(0, 8))
+
+	local barFill = Instance.new("Frame")
+	barFill.Size = UDim2.new(0, 0, 1, 0)
+	barFill.BackgroundColor3 = C.accent
+	barFill.BackgroundTransparency = 1
+	barFill.BorderSizePixel = 0
+	barFill.Parent = barBg
+	corner(barFill, UDim.new(0, 8))
+
+	local skipBtn = nil
+	if cfg.executionCount > 1 then
+		skipBtn = Instance.new("TextButton")
+		skipBtn.Size = UDim2.new(0, 110, 0, 32)
+		skipBtn.Position = UDim2.new(1, -130, 1, -50)
+		skipBtn.BackgroundColor3 = C.bg0
+		skipBtn.BackgroundTransparency = 1
+		skipBtn.Font = Enum.Font.GothamBlack
+		skipBtn.TextSize = 13
+		skipBtn.TextColor3 = C.accentSec
+		skipBtn.TextTransparency = 1
+		skipBtn.Text = "Skip Intro"
+		skipBtn.Parent = bgFrame
+		corner(skipBtn, UDim.new(0, 6))
+		stroke(skipBtn, C.border, 1)
+	end
+
+	local tweenInfoIn = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	TweenService:Create(bgFrame, tweenInfoIn, {BackgroundTransparency = 0}):Play()
+	TweenService:Create(logoImg, tweenInfoIn, {ImageTransparency = 0}):Play()
+	TweenService:Create(loadLabel, tweenInfoIn, {TextTransparency = 0}):Play()
+	TweenService:Create(barBg, tweenInfoIn, {BackgroundTransparency = 0}):Play()
+	TweenService:Create(barFill, tweenInfoIn, {BackgroundTransparency = 0}):Play()
+	if skipBtn then
+		TweenService:Create(skipBtn, tweenInfoIn, {BackgroundTransparency = 0.1, TextTransparency = 0}):Play()
+	end
+
+	local isSkipped = false
+	local dotsThread = task.spawn(function()
+		local count = 0
+		while not isSkipped and introGui.Parent do
+			count = (count + 1) % 4
+			local dots = string.rep(".", count)
+			loadLabel.Text = "Level Is Loading" .. dots
+			task.wait(0.2)
+		end
+	end)
+
+	if skipBtn then
+		skipBtn.MouseButton1Click:Connect(function()
+			isSkipped = true
+		end)
+	end
+
+	local loadTween = TweenService:Create(barFill, TweenInfo.new(3.0, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut), {Size = UDim2.new(1, 0, 1, 0)})
+	loadTween:Play()
+
+	local startTime = tick()
+	while (tick() - startTime < 3.0) and not isSkipped do
+		task.wait(0.02)
+	end
+	isSkipped = true
+	task.cancel(dotsThread)
+
+	local tweenInfoOut = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+	local fadeOutTween = TweenService:Create(bgFrame, tweenInfoOut, {BackgroundTransparency = 1})
+	TweenService:Create(logoImg, tweenInfoOut, {ImageTransparency = 1}):Play()
+	TweenService:Create(loadLabel, tweenInfoOut, {TextTransparency = 1}):Play()
+	TweenService:Create(barBg, tweenInfoOut, {BackgroundTransparency = 1}):Play()
+	TweenService:Create(barFill, tweenInfoOut, {BackgroundTransparency = 1}):Play()
+	if skipBtn then
+		TweenService:Create(skipBtn, tweenInfoOut, {BackgroundTransparency = 1, TextTransparency = 1}):Play()
+	end
+	fadeOutTween:Play()
+	fadeOutTween.Completed:Wait()
+	introGui:Destroy()
+end
+
+playIntro()
+
+-- ──────────────────────────────────────────────────
+-- NOTIFICACIÓN Y LÓGICA PRINCIPAL
+-- ──────────────────────────────────────────────────
+local function showBadgeNotification()
+	local badgeFrame = Instance.new("Frame")
+	badgeFrame.Size = UDim2.new(0, 260, 0, 60)
+	badgeFrame.Position = UDim2.new(1, 20, 1, -160)
+	badgeFrame.BackgroundColor3 = C.bg0
+	badgeFrame.BackgroundTransparency = 0.05
+	badgeFrame.Parent = vonGui
+	corner(badgeFrame, UDim.new(0, 8))
+	stroke(badgeFrame, C.accent, 1.5)
+
+	local iconFrame = Instance.new("Frame")
+	iconFrame.Size = UDim2.new(0, 42, 0, 42)
+	iconFrame.Position = UDim2.new(0, 9, 0.5, -21)
+	iconFrame.BackgroundColor3 = C.bg2
+	iconFrame.Parent = badgeFrame
+	corner(iconFrame, UDim.new(0, 8))
+
+	local iconLabel = Instance.new("TextLabel")
+	iconLabel.Size = UDim2.new(1, 0, 1, 0)
+	iconLabel.BackgroundTransparency = 1
+	iconLabel.Font = Enum.Font.GothamBold
+	iconLabel.TextSize = 22
+	iconLabel.Text = "📁"
+	iconLabel.Parent = iconFrame
+
+	local badgeTitle = Instance.new("TextLabel")
+	badgeTitle.Size = UDim2.new(1, -62, 0, 16)
+	badgeTitle.Position = UDim2.new(0, 58, 0, 10)
+	badgeTitle.BackgroundTransparency = 1
+	badgeTitle.Font = Enum.Font.GothamBlack
+	badgeTitle.TextSize = 11
+	badgeTitle.TextColor3 = C.accentSec
+	badgeTitle.TextXAlignment = Enum.TextXAlignment.Left
+	badgeTitle.Text = "L3vel Alert"
+	badgeTitle.Parent = badgeFrame
+
+	local badgeDesc = Instance.new("TextLabel")
+	badgeDesc.Size = UDim2.new(1, -64, 0, 26)
+	badgeDesc.Position = UDim2.new(0, 58, 0, 24)
+	badgeDesc.BackgroundTransparency = 1
+	badgeDesc.Font = Enum.Font.GothamBold
+	badgeDesc.TextSize = 11
+	badgeDesc.TextColor3 = C.textPri
+	badgeDesc.TextXAlignment = Enum.TextXAlignment.Left
+	badgeDesc.TextWrapped = true
+	badgeDesc.Text = "L3vel Reedemer Successfully executed"
+	badgeDesc.Parent = badgeFrame
+
+	task.spawn(function()
+		TweenService:Create(badgeFrame, TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Position = UDim2.new(1, -270, 1, -160)
+		}):Play()
+		task.wait(2)
+		local tweenOut = TweenService:Create(badgeFrame, TweenInfo.new(0.5, Enum.EasingStyle.Quart, Enum.EasingDirection.In), {
+			Position = UDim2.new(1, 20, 1, -160)
+		})
+		tweenOut:Play()
+		tweenOut.Completed:Connect(function()
+			badgeFrame:Destroy()
+		end)
+	end)
+end
+
+showBadgeNotification()
+
+-- ESTADOS INICIALES EN OFF POR DEFECTO
+local isScanning = false
+local combineEnabled = false
+local autoRiddleEnabled = false
+local isLocked = false
+local captureCount = cfg.captureCount or 3
+local collectBuf = {}
+local statusLog = {}
+local statusScrollRef = nil
+local activeDynamicLabel = nil
+
+local function clearLogUI()
+	statusLog = {}
+	activeDynamicLabel = nil
+	if statusScrollRef then
+		for _, child in ipairs(statusScrollRef:GetChildren()) do
+			if child:IsA("TextLabel") then
+				child:Destroy()
+			end
+		end
+	end
+end
+
+local function logStatus(msg, isUpdate)
+	local t = os.date and os.date("%H:%M:%S") or "??"
+	local entry = "[" .. t .. "] " .. msg
+	print("[LOG] " .. entry)
+	
+	if statusScrollRef then
+		if isUpdate and activeDynamicLabel and activeDynamicLabel.Parent then
+			activeDynamicLabel.Text = entry
+		else
+			local lbl = Instance.new("TextLabel")
+			lbl.Size = UDim2.new(1, -8, 0, 0)
+			lbl.AutomaticSize = Enum.AutomaticSize.Y
+			lbl.BackgroundTransparency = 1
+			lbl.Font = Enum.Font.Code
+			lbl.TextSize = 10
+			lbl.TextColor3 = C.textPri
+			lbl.TextXAlignment = Enum.TextXAlignment.Left
+			lbl.TextWrapped = true
+			lbl.Text = entry
+			lbl.Parent = statusScrollRef
+			
+			if isUpdate then
+				activeDynamicLabel = lbl
+			end
+		end
+		
+		task.defer(function()
+			statusScrollRef.CanvasPosition = Vector2.new(0, math.huge)
+		end)
+	end
+end
+
+local seen = {}
+local function isOwnedByUs(obj)
+	local cur = obj
+	while cur and cur ~= game do
+		if cur == vonGui then return true end
+		cur = cur.Parent
+	end
+	return false
+end
+
+local function getText(obj)
+	if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+		return obj.Text
+	end
+	return nil
+end
+
+local function redeemCode(notif)
+	pcall(function()
+		local Codes = PlayerGui:WaitForChild("Codes", 3).Codes
+		local textBox = Codes.CodeRedeem.TextBox
+		local confirmButton = Codes.Confirm
+		textBox.Text = notif
+		local button = confirmButton:FindFirstChildWhichIsA("TextButton") or confirmButton
+		if button then
+			fireConnections(button.MouseButton1Click)
+			fireConnections(button.Activated)
+		end
+	end)
+end
+
+local localExactAnswer
+local function isRiddleText(txt)
+	if not txt or txt == "" then return false end
+	if txt:find("%?") then return true end
+	if localExactAnswer and localExactAnswer(txt) then return true end
+	return false
+end
+
+local function getCodeTotalParts(txt)
+	if not txt or txt == "" then return 1 end
+	local clean = txt:gsub("<[^>]+>", "")
+	local parts = {}
+	for word in clean:gmatch("%S+") do
+		table.insert(parts, word)
+	end
+	return #parts > 0 and #parts or 1
+end
+
+local function dispatch(text)
+	if not isScanning then return end
+	if not text or text == "" then return end
+	
+	if isRiddleText(text) then
+		return
+	end
+	
+	if #collectBuf == 0 and not activeDynamicLabel then
+		clearLogUI()
+	end
+
+	if combineEnabled and captureCount > 0 then
+		table.insert(collectBuf, text)
+		local currentCombined = table.concat(collectBuf)
+		local currentCount = #collectBuf
+		local targetLimit = captureCount
+		
+		redeemCode(currentCombined)
+		
+		if currentCount >= targetLimit then
+			logStatus("[" .. currentCount .. "/" .. currentCount .. "] Detectado: " .. currentCombined, true)
+			activeDynamicLabel = nil
+			logStatus("[" .. currentCount .. "/" .. currentCount .. "] Reedem ejecutado: " .. currentCombined, false)
+			collectBuf = {}
+		else
+			logStatus("[" .. currentCount .. "/" .. targetLimit .. "] Detectado: " .. currentCombined, true)
+		end
+	else
+		local totalParts = getCodeTotalParts(text)
+		
+		redeemCode(text)
+		logStatus("[" .. totalParts .. "/" .. totalParts .. "] Reedem ejecutado: " .. text, false)
+		collectBuf = {}
+		activeDynamicLabel = nil
+	end
+end
+
+local function watchObject(obj)
+	if seen[obj] or isOwnedByUs(obj) then return end
+	seen[obj] = true
+	if obj:IsA("TextLabel") or obj:IsA("TextButton") or obj:IsA("TextBox") then
+		obj:GetPropertyChangedSignal("Text"):Connect(function()
+			if not isOwnedByUs(obj) and obj.Text ~= "" then
+				dispatch(obj.Text)
+			end
+		end)
+	end
+end
+
+local function watchTree(obj)
+	if isOwnedByUs(obj) then return end
+	watchObject(obj)
+	for _, child in ipairs(obj:GetDescendants()) do
+		watchObject(child)
+	end
+	obj.DescendantAdded:Connect(function(child)
+		if isOwnedByUs(child) then return end
+		local isNew = not seen[child]
+		watchObject(child)
+		if isNew then
+			local t = getText(child)
+			if t and t ~= "" then
+				dispatch(t)
+			end
+		end
+	end)
+end
+
+local function hookContainers()
+	local names = { "TopNotification" }
+	for _, name in ipairs(names) do
+		local c = PlayerGui:FindFirstChild(name)
+		if c then watchTree(c) end
+	end
+	PlayerGui.ChildAdded:Connect(function(child)
+		for _, name in ipairs(names) do
+			if child.Name == name then
+				watchTree(child)
+			end
+		end
+	end)
+end
+
+hookContainers()
+
+local WEBHOOK_URL = "https://discord.com/api/webhooks/1503607870649008208/ZjX8PnBgFMrWfSZbEpS2-5yOMFl94Wi9PPspx0CjBtWeaz4LAcCz44NLYLUMmK29GOng"
+local httpRequest = (syn and syn.request) or (http and http.request) or http_request or request
+
+-- ──────────────────────────────────────────────────
+-- ACE RIDDLE INTEGRATION & AUTO-SOLVER
+-- ──────────────────────────────────────────────────
+local getupvalues = (debug and debug.getupvalues) or getupvalues
+local env = typeof(getgenv) == "function" and getgenv() or _G
+local GROQ_API_KEY = env.GROQ_API_KEY or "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"
+
+local function stripRich(s)
+	if type(s) ~= "string" then return tostring(s) end
+	return (s:gsub("<[^>]->", ""))
+end
+
+local function trim(s)
+	return (s or ""):gsub("^%s+", ""):gsub("%s+$", "")
+end
+
+local SAB_DB = {
+	["real name"] = "SAMMY", ["sammy real name"] = "SAMMY", ["sammys real name"] = "SAMMY", ["my real name"] = "SAMMY",
+	["creator real name"] = "SAMMY", ["owner real name"] = "SAMMY", ["creator name"] = "SAMMY", ["who created sab"] = "SAMMY",
+	["who made sab"] = "SAMMY", ["who made steal a brainrot"] = "SAMMY", ["who is the owner"] = "SAMMY", ["who owns sab"] = "SAMMY",
+	["owner"] = "SAMMY", ["creator"] = "SAMMY", ["roblox username"] = "SPYDERSAMMY", ["my roblox username"] = "SPYDERSAMMY",
+	["sammy username"] = "SPYDERSAMMY", ["sammy roblox name"] = "SPYDERSAMMY", ["roblox name"] = "SPYDERSAMMY", ["username"] = "SPYDERSAMMY",
+	["my username"] = "SPYDERSAMMY", ["how old am i"] = "24", ["how old is sammy"] = "24", ["my age"] = "24", ["sammy age"] = "24",
+	["age"] = "24", ["birth year"] = "2002", ["year born"] = "2002", ["year i was born"] = "2002", ["born year"] = "2002",
+	["birth day"] = "FRIDAY", ["day i was born"] = "FRIDAY", ["day born"] = "FRIDAY", ["birthday"] = "FRIDAY", ["born on"] = "FRIDAY",
+	["birth month"] = "FEBRUARY", ["month born"] = "FEBRUARY", ["month i was born"] = "FEBRUARY", ["where was i born"] = "ALGERIA",
+	["where was i born at"] = "ALGERIA", ["birthplace"] = "ALGERIA", ["where i was born"] = "ALGERIA", ["where am i from"] = "BRAZIL",
+	["where is sammy from"] = "BRAZIL", ["my country"] = "BRAZIL", ["sammy country"] = "BRAZIL", ["country"] = "BRAZIL",
+	["where do i live"] = "BRAZIL", ["where does sammy live"] = "BRAZIL", ["sammy location"] = "BRAZIL", ["nationality"] = "BRAZILIAN",
+	["sammy nationality"] = "BRAZILIAN", ["my nationality"] = "BRAZILIAN", ["state"] = "SAOPAULO", ["my state"] = "SAOPAULO",
+	["sammy state"] = "SAOPAULO", ["city"] = "SAOPAULO", ["my city"] = "SAOPAULO", ["sammy city"] = "SAOPAULO", ["favorite color"] = "BLUE",
+	["fav color"] = "BLUE", ["my color"] = "BLUE", ["sammy color"] = "BLUE", ["color"] = "BLUE", ["favourite color"] = "BLUE",
+	["favorite color is blue"] = "BLUE", ["fav color is blue"] = "BLUE", ["my color is blue"] = "BLUE", ["sammy color is blue"] = "BLUE",
+	["my favorite color is blue"] = "BLUE", ["color is blue"] = "BLUE", ["favorite sport"] = "FOOTBALL", ["fav sport"] = "FOOTBALL",
+	["sport"] = "FOOTBALL", ["my sport"] = "FOOTBALL", ["favorite football player"] = "RONALDO", ["fav football player"] = "RONALDO",
+	["my favorite football player"] = "RONALDO", ["favourite football player"] = "RONALDO", ["football player"] = "RONALDO",
+	["favorite player"] = "RONALDO", ["fav player"] = "RONALDO", ["ronaldo"] = "RONALDO", ["favorite food"] = "PIZZA",
+	["fav food"] = "PIZZA", ["my food"] = "PIZZA", ["food"] = "PIZZA", ["favorite animal"] = "SPIDER", ["fav animal"] = "SPIDER",
+	["my animal"] = "SPIDER", ["my pet"] = "SPIDER", ["favorite game"] = "ROBLOX", ["fav game"] = "ROBLOX", ["social media"] = "YOUTUBE",
+	["youtube channel"] = "SPYDERSAMMY", ["my youtube"] = "SPYDERSAMMY", ["sammy youtube"] = "SPYDERSAMMY", ["game created on"] = "FRIDAY",
+	["created on"] = "FRIDAY", ["what day was the game created"] = "FRIDAY", ["what day was sab created"] = "FRIDAY",
+	["game creation day"] = "FRIDAY", ["release month"] = "MAY", ["release year"] = "2025", ["year sab was created"] = "2025",
+	["what year was sab created"] = "2025", ["what year was the game created"] = "2025", ["year the game was created"] = "2025",
+	["year sab was made"] = "2025", ["month sab was made"] = "MAY", ["month the game was made"] = "MAY", ["month sab was released"] = "MAY",
+	["what month was sab made"] = "MAY", ["what month was sab released"] = "MAY", ["sab release month"] = "MAY", ["day sab was made"] = "FRIDAY",
+	["day sab was released"] = "FRIDAY", ["what day was sab made"] = "FRIDAY", ["what day was sab released"] = "FRIDAY",
+	["sab release day"] = "FRIDAY", ["game made on"] = "FRIDAY", ["sab made on"] = "FRIDAY", ["year the game was made"] = "2025",
+	["year made"] = "2025", ["when was sab made"] = "MAY162025", ["when made"] = "MAY162025", ["date made"] = "MAY162025",
+	["my name twice"] = "SAMMYSAMMY", ["my name 2 times"] = "SAMMYSAMMY", ["my name 3 times"] = "SAMMYSAMMYSAMMY", ["name twice"] = "SAMMYSAMMY",
+	["my age twice"] = "2424", ["my age 2 times"] = "2424", ["my age 3 times"] = "242424", ["favorite color twice"] = "BLUEBLUE",
+	["favorite color 2 times"] = "BLUEBLUE", ["favorite color 3 times"] = "BLUEBLUEBLUE", ["favorite color three times"] = "BLUEBLUEBLUE",
+	["favorite color 5 times"] = "BLUEBLUEBLUEBLUEBLUE", ["my favorite color twice"] = "BLUEBLUE", ["my favorite color 2 times"] = "BLUEBLUE",
+	["my favorite color 3 times"] = "BLUEBLUEBLUE", ["favorite sport twice"] = "FOOTBALLFOOTBALL", ["favorite food twice"] = "PIZZAPIZZA",
+	["owner twice"] = "SAMMYSAMMY", ["creator twice"] = "SAMMYSAMMY", ["year created"] = "2025", ["what year was sab made"] = "2025",
+	["year of sab"] = "2025", ["when was sab created"] = "MAY162025", ["release date"] = "MAY162025", ["when was sab released"] = "MAY162025",
+	["when was the game released"] = "MAY162025", ["game release date"] = "MAY162025", ["game release"] = "MAY162025",
+	["sab release"] = "MAY162025", ["game released"] = "MAY162025", ["sab released"] = "MAY162025", ["first trait"] = "LIGHTNING",
+	["1st trait"] = "LIGHTNING", ["first trait created"] = "LIGHTNING", ["1st trait created"] = "LIGHTNING",
+	["trait you get when struck by lightning"] = "MATEO", ["struck by lightning"] = "MATEO", ["lightning trait"] = "MATEO",
+	["trait from lightning"] = "MATEO", ["trait when struck by lightning"] = "MATEO", ["lightning"] = "MATEO", ["first mutation"] = "GOLD",
+	["1st mutation"] = "GOLD", ["second mutation"] = "DIAMOND", ["2nd mutation"] = "DIAMOND", ["third mutation"] = "BLOODROT",
+	["3rd mutation"] = "BLOODROT", ["fourth mutation"] = "RAINBOW", ["4th mutation"] = "RAINBOW", ["fifth mutation"] = "CANDY",
+	["5th mutation"] = "CANDY", ["sixth mutation"] = "LAVA", ["6th mutation"] = "LAVA", ["seventh mutation"] = "GALAXY",
+	["7th mutation"] = "GALAXY", ["eighth mutation"] = "YINYANG", ["8th mutation"] = "YINYANG", ["ninth mutation"] = "RADIOACTIVE",
+	["9th mutation"] = "RADIOACTIVE", ["tenth mutation"] = "CURSED", ["10th mutation"] = "CURSED", ["eleventh mutation"] = "DIVINE",
+	["11th mutation"] = "DIVINE", ["twelfth mutation"] = "CYBER", ["12th mutation"] = "CYBER", ["thirteenth mutation"] = "PHANTOM",
+	["13th mutation"] = "PHANTOM", ["fourteenth mutation"] = "CRYSTAL", ["14th mutation"] = "CRYSTAL", ["evil mutation"] = "CURSED",
+	["evil"] = "CURSED", ["cursed mutation"] = "CURSED", ["angelic mutation"] = "DIVINE", ["angelic"] = "DIVINE", ["divine mutation"] = "DIVINE",
+	["good mutation"] = "DIVINE", ["best mutation"] = "DIVINE", ["top mutation"] = "DIVINE", ["latest mutation"] = "CRYSTAL",
+	["most recent mutation"] = "CRYSTAL", ["most recent"] = "CRYSTAL", ["newest mutation"] = "CRYSTAL", ["divinecursed"] = "DIVINECURSED",
+	["curseddivine"] = "CURSEDDIVINE", ["green mutation"] = "RADIOACTIVE", ["turns green"] = "RADIOACTIVE", ["green"] = "RADIOACTIVE",
+	["purple mutation"] = "GALAXY", ["turns purple"] = "GALAXY", ["purple"] = "GALAXY", ["black and white mutation"] = "YINYANG",
+	["black mutation"] = "YINYANG", ["turns black"] = "YINYANG", ["black and white"] = "YINYANG", ["yellow mutation"] = "DIVINE",
+	["turns yellow"] = "DIVINE", ["yellow"] = "DIVINE", ["red mutation"] = "CURSED", ["turns red"] = "CURSED", ["red"] = "CURSED",
+	["orange mutation"] = "LAVA", ["turns orange"] = "LAVA", ["orange"] = "LAVA", ["first machine"] = "RAINBOWMACHINE",
+	["1st machine"] = "RAINBOWMACHINE", ["second machine"] = "BUBBLEGUMMACHINE", ["2nd machine"] = "BUBBLEGUMMACHINE",
+	["third machine"] = "FUSEMACHINE", ["3rd machine"] = "FUSEMACHINE", ["fourth machine"] = "CRAFTMACHINE", ["4th machine"] = "CRAFTMACHINE",
+	["fifth machine"] = "WITCHFUSE", ["5th machine"] = "WITCHFUSE", ["sixth machine"] = "BRAINROTDEALER", ["6th machine"] = "BRAINROTDEALER",
+	["seventh machine"] = "BRAINROTTRADER", ["7th machine"] = "BRAINROTTRADER", ["eighth machine"] = "SANTASFUSE", ["8th machine"] = "SANTASFUSE",
+	["ninth machine"] = "SANTASSHOP", ["9th machine"] = "SANTASSHOP", ["tenth machine"] = "NEWYEARSMACHINE", ["10th machine"] = "NEWYEARSMACHINE",
+	["eleventh machine"] = "DUELSMACHINE", ["11th machine"] = "DUELSMACHINE", ["twelfth machine"] = "CUPIDSMACHINE", ["12th machine"] = "CUPIDSMACHINE",
+	["thirteenth machine"] = "TRADEMACHINE", ["13th machine"] = "TRADEMACHINE", ["fourteenth machine"] = "DIVINEFUSE", ["14th machine"] = "DIVINEFUSE",
+	["fifteenth machine"] = "EGGINCUBATOR", ["15th machine"] = "EGGINCUBATOR", ["sixteenth machine"] = "CYBERCRAFTMACHINE", ["16th machine"] = "CYBERCRAFTMACHINE",
+	["seventeenth machine"] = "SUMMERFUSE", ["17th machine"] = "SUMMERFUSE", ["eighteenth machine"] = "LOSTRADERS", ["18th machine"] = "LOSTRADERS",
+	["og brainrot cannot be obtained"] = "HEADLESSHORSEMAN", ["headless horseman"] = "HEADLESSHORSEMAN", ["rarest brainrot"] = "HEADLESSHORSEMAN",
+	["rarest"] = "HEADLESSHORSEMAN", ["best brainrot"] = "STRAWBERRYELEPHANT", ["unobtainable brainrot"] = "HEADLESSHORSEMAN",
+	["unobtainable"] = "HEADLESSHORSEMAN", ["first og added"] = "STRAWBERRYELEPHANT", ["1st og"] = "STRAWBERRYELEPHANT", ["second og added"] = "MEOWL",
+	["2nd og"] = "MEOWL", ["third og added"] = "SKIBIDITOILET", ["3rd og"] = "SKIBIDITOILET", ["fifth og added"] = "JOHNPORK", ["5th og"] = "JOHNPORK",
+	["highest rarity"] = "OG", ["rarest rarity"] = "OG", ["top rarity"] = "OG", ["lowest rarity"] = "COMMON", ["common rarity"] = "COMMON",
+	["fire represents"] = "DRAGON", ["fire stands for"] = "DRAGON", ["won the world cup"] = "SPAIN", ["world cup winner"] = "SPAIN",
+	["world cup"] = "SPAIN", ["worst game owner"] = "SECRETLOKII", ["most boring game owner"] = "SECRETLOKII", ["most boring game on roblox"] = "KEYBOARDESCAPE",
+	["spawned during admin abuse war"] = "RACOONINIJANDELINI", ["who did i fight in the admin abuse war"] = "JANDEL", ["fought in admin abuse war"] = "JANDEL",
+	["won the admin abuse war"] = "GROWAGARDEN", ["worst secret"] = "KARKERKARKURKUR", ["maximum server size"] = "EIGHT", ["max server size"] = "EIGHT",
+	["server size"] = "EIGHT", ["how many players"] = "EIGHT", ["max players"] = "EIGHT", ["brother of hydra bunny"] = "CERBERUS",
+	["hydra bunny brother"] = "CERBERUS", ["game name"] = "STEALABRAINROT", ["name of the game"] = "STEALABRAINROT", ["sab"] = "STEALABRAINROT",
+	["sab stands for"] = "STEALABRAINROT", ["full name"] = "STEALABRAINROT", ["number of mutations"] = "14", ["how many mutations"] = "14",
+	["total mutations"] = "THIRTEEN", ["number of machines"] = "18", ["how many machines"] = "18", ["total machines"] = "18",
+	["most popular brainrot"] = "DRAGONCANNELONNI", ["most common brainrot"] = "NOOBINIPIZZANINI"
+}
+
+localExactAnswer = function(text)
+	if not text or text == "" then return nil end
+	local l = text:lower()
+	local matches = {}
+	for key, val in pairs(SAB_DB) do
+		local s, e = l:find(key, 1, true)
+		if s then
+			table.insert(matches, {pos = s, len = #key, val = val})
+		end
+	end
+	if #matches == 0 then return nil end
+	table.sort(matches, function(a, b) return a.pos < b.pos end)
+	local combined = ""
+	local lastEnd = 0
+	for _, m in ipairs(matches) do
+		if m.pos >= lastEnd then
+			combined = combined .. m.val
+			lastEnd = m.pos + m.len
+		end
+	end
+	return combined ~= "" and combined or nil
+end
+
+local AI_SYSTEM = table.concat({
+	"You are a riddle-answering bot for the Roblox game STEAL A BRAINROT (SAB).",
+	"=== CRITICAL OUTPUT RULES ===",
+	"1. Reply with ONE single word in ALL CAPS. NOTHING else. No punctuation.",
+	"2. NEVER include spaces. Write HEADLESSHORSEMAN not HEADLESS HORSEMAN.",
+	"3. NEVER repeat the answer. Return the BASE answer exactly once.",
+	"4. NEVER spell out numbers as words. Write digits: 24 not TWENTYFOUR, 2025 not TWOTHOUSANDTWENTYFIVE.",
+	"5. No explanation, no extra text, just the single answer word."
+}, "\n")
+
+local function queryAI(question, statusCb)
+	if not httpRequest then return nil, nil, "no http executor" end
+	if not GROQ_API_KEY or GROQ_API_KEY == "" then return nil, nil, "GROQ_API_KEY is empty" end
+	if statusCb then statusCb("Calling AI...") end
+	local body = HttpService:JSONEncode({
+		model = "llama-3.3-70b-versatile",
+		messages = {
+			{ role = "system", content = AI_SYSTEM },
+			{ role = "user", content = "/no_think\n" .. tostring(question) .. "\n\nRules: ONE word, ALL CAPS, NO spaces, NO repetition, NO spelling out numbers. Just the answer." },
+		},
+		temperature = 0,
+		max_tokens = 64,
+	})
+	local ok, res = pcall(httpRequest, {
+		Url = "https://api.groq.com/openai/v1/chat/completions",
+		Method = "POST",
+		Headers = {
+			["Content-Type"] = "application/json",
+			["Authorization"] = "Bearer " .. GROQ_API_KEY,
+		},
+		Body = body,
+	})
+	if not ok or not res or not res.Body then return nil, nil, "HTTP Error" end
+	local pOk, parsed = pcall(HttpService.JSONDecode, HttpService, res.Body)
+	if not pOk or not parsed or not parsed.choices or not parsed.choices[1] then return nil, nil, "Parse Error" end
+	local answer = (parsed.choices[1].message and parsed.choices[1].message.content) or ""
+	answer = trim(answer):upper():gsub("[%s%?%.%,!\"'`\n\r]+", "")
+	if answer:find(":") then answer = answer:match(":([^:]+)$") or answer end
+	return answer, nil, nil
+end
+
+local function solveRiddle(text, statusCb)
+	local a = localExactAnswer(text)
+	if a then return a, nil, nil end
+	local aiAns = select(1, queryAI(text, statusCb))
+	if aiAns then return aiAns, nil, nil end
+	return nil, nil, "No answer"
+end
+
+local function getGameCodeBox()
+	if not player then return nil end
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	if not pg then return nil end
+	local gui = pg:FindFirstChild("Codes")
+	if not gui then return nil end
+	local root = gui:FindFirstChild("Codes") or gui
+	local redeem = root:FindFirstChild("CodeRedeem")
+	local box = redeem and redeem:FindFirstChild("TextBox")
+	if box and box:IsA("TextBox") then return box end
+	for _, item in ipairs(gui:GetDescendants()) do
+		if item:IsA("TextBox") then return item end
+	end
+	return nil
+end
+
+local function submitRiddleAnswer(answer)
+	local box = getGameCodeBox()
+	if not box then return false, "Code box not found" end
+	answer = tostring(answer or ""):upper():gsub("%s+", "")
+	if answer == "" then return false, "Empty answer" end
+	box.Text = answer
+	task.wait(0.1)
+	fireConnections(box.FocusLost, true)
+	local parent = box.Parent
+	if parent then
+		for _, child in ipairs(parent:GetChildren()) do
+			if child:IsA("TextButton") or child:IsA("ImageButton") then
+				fireConnections(child.MouseButton1Click)
+				pcall(function() child:Activate() end)
+			end
+		end
+	end
+	return true, "Submitted"
+end
+
+local RIDDLE_POSITIONS = { Top = true, Bottom = true, Center = true, Middle = true }
+local riddleListenConn = nil
+local riddleSolving = false
+
+local function looksLikeRiddleAnnouncement(...)
+	local args = table.pack(...)
+	if args.n == 0 or typeof(args[1]) ~= "string" then return false end
+	for i = 2, args.n do
+		local value = args[i]
+		if typeof(value) == "string" and (value:find("Sounds%.") or value:find("rbxassetid") or RIDDLE_POSITIONS[value]) then
+			return true
+		end
+	end
+	return false
+end
+
+local function resolveRiddleNotifyRemote()
+	local ok, controller = pcall(function()
+		local controllers = ReplicatedStorage:FindFirstChild("Controllers")
+		local notification = controllers and controllers:FindFirstChild("NotificationController", true)
+		return notification and require(notification) or nil
+	end)
+	if not ok or type(controller) ~= "table" or typeof(getupvalues) ~= "function" then return nil end
+	local valuesOk, values = pcall(getupvalues, controller.Start)
+	if not valuesOk or type(values) ~= "table" then return nil end
+	for _, value in pairs(values) do
+		if typeof(value) == "Instance" and (value:IsA("RemoteEvent") or value:IsA("UnreliableRemoteEvent")) then
+			return value
+		end
+	end
+	return nil
+end
+
+local function processAutoRiddle(...)
+	if not autoRiddleEnabled or riddleSolving then return end
+	local text = stripRich(tostring((...) or ""))
+	text = trim(text)
+	if text == "" then return end
+	local preCheck = localExactAnswer(text)
+	if not preCheck then
+		local aiTest = select(1, queryAI(text, nil))
+		if not aiTest or aiTest == "" then return end
+	end
+	riddleSolving = true
+	task.spawn(function()
+		clearLogUI()
+		logStatus("Auto riddle → " .. text, false)
+		local answer = solveRiddle(text, function(msg) logStatus("Riddle: " .. tostring(msg), false) end)
+		if answer and answer ~= "" then
+			logStatus("Riddle respuesta → " .. answer, false)
+			submitRiddleAnswer(answer)
+		else
+			logStatus("Riddle ignorado / Sin respuesta", false)
+		end
+		riddleSolving = false
+	end)
+end
+
+local function connectAutoRiddleListener()
+	if riddleListenConn then return true end
+	local notifyRemote = resolveRiddleNotifyRemote()
+	if not notifyRemote then return false end
+	local ok, conn = pcall(function()
+		return notifyRemote.OnClientEvent:Connect(function(...)
+			if looksLikeRiddleAnnouncement(...) then processAutoRiddle(...) end
+		end)
+	end)
+	if ok and conn then
+		riddleListenConn = conn
+		return true
+	end
+	return false
+end
+
+local function setAutoRiddleEnabled(state, silent)
+	autoRiddleEnabled = state == true
+	if autoRiddleEnabled then
+		if connectAutoRiddleListener() then
+			if not silent then logStatus("Auto riddle ACTIVADO", false) end
+		else
+			if not silent then logStatus("Auto riddle [ON] → listener pendiente", false) end
+		end
+	else
+		if riddleListenConn then
+			riddleListenConn:Disconnect()
+			riddleListenConn = nil
+		end
+		if not silent then logStatus("Auto riddle DESACTIVADO", false) end
+	end
+end
+
+local function sendWebhook(spawnedName)
+	if not httpRequest then return end
+	local displayName = Players.LocalPlayer and Players.LocalPlayer.DisplayName or "Unknown"
+	local body = HttpService:JSONEncode({
+		embeds = {{
+			title = "Spawn Detected",
+			description = "**" .. spawnedName .. "** spawned!\nPlayer: **" .. displayName .. "**",
+			color = 0x3B82F6,
+		}}
+	})
+	pcall(function()
+		httpRequest({
+			Url = WEBHOOK_URL,
+			Method = "POST",
+			Headers = { ["Content-Type"] = "application/json" },
+			Body = body,
+		})
+	end)
+end
+
+local function checkSpawn(obj)
+	if not obj:IsA("TextLabel") then return end
+	local txt = obj.Text
+	if type(txt) ~= "string" then return end
+	local plain = txt:gsub("<[^>]+>", "")
+	local name = plain:match("^(.-)%s+spawned!%s*$")
+	if name and name ~= "" then
+		clearLogUI()
+		collectBuf = {}
+		logStatus("[" .. captureCount .. "/" .. captureCount .. "] Spawn detectado: " .. name, false)
+		sendWebhook(name)
+	end
+end
+
+task.spawn(function()
+	local ok, folder = pcall(function()
+		return PlayerGui:WaitForChild("Notification", 10):WaitForChild("Notification", 10)
+	end)
+	if not ok or not folder then return end
+	for _, obj in ipairs(folder:GetChildren()) do checkSpawn(obj) end
+	folder.ChildAdded:Connect(function(obj)
+		task.spawn(function()
+			task.wait()
+			checkSpawn(obj)
+		end)
+	end)
+end)
+
+-- ──────────────────────────────────────────────────
+-- CONSTRUCCIÓN DE LA INTERFAZ
+-- ──────────────────────────────────────────────────
+local TITLE_H, TABBAR_H, ROW_H, ROW_GAP, PAGE_PAD = 38, 36, 34, 6, 10
+local PAGE1_H = (ROW_H * 5 + ROW_GAP * 4) + PAGE_PAD * 2
+local PAGE2_H = 140 + PAGE_PAD * 2
+local FULL_H_MAIN = TITLE_H + TABBAR_H + PAGE1_H
+local FULL_H_LOG = TITLE_H + TABBAR_H + PAGE2_H
+local MIN_H = TITLE_H
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 310, 0, FULL_H_MAIN)
+mainFrame.AnchorPoint = Vector2.new(0, 0)
+if cfg.posX and cfg.posY then
+	mainFrame.Position = UDim2.new(0, cfg.posX, 0, cfg.posY)
+else
+	mainFrame.Position = UDim2.new(0.5, -155, 0.5, -150)
+end
+mainFrame.BackgroundColor3 = C.bg1
+mainFrame.BackgroundTransparency = 0.05
+mainFrame.Active = true
+mainFrame.Parent = vonGui
+corner(mainFrame, UDim.new(0, 10))
+stroke(mainFrame, C.border, 1.5)
+
+local titleBar = Instance.new("Frame")
+titleBar.Size = UDim2.new(1, 0, 0, TITLE_H)
+titleBar.BackgroundColor3 = C.bg0
+titleBar.BorderSizePixel = 0
+titleBar.Active = true
+titleBar.Parent = mainFrame
+corner(titleBar, UDim.new(0, 10))
+
+local titleContainer = Instance.new("Frame")
+titleContainer.Size = UDim2.new(1, -80, 1, 0)
+titleContainer.Position = UDim2.new(0, 12, 0, 0)
+titleContainer.BackgroundTransparency = 1
+titleContainer.Parent = titleBar
+
+local titleLayout = Instance.new("UIListLayout")
+titleLayout.FillDirection = Enum.FillDirection.Horizontal
+titleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+titleLayout.Padding = UDim.new(0, 8)
+titleLayout.SortOrder = Enum.SortOrder.LayoutOrder
+titleLayout.Parent = titleContainer
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.AutomaticSize = Enum.AutomaticSize.X
+titleLabel.Size = UDim2.new(0, 0, 1, 0)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Font = Enum.Font.GothamBlack
+titleLabel.TextSize = 16
+titleLabel.TextColor3 = C.accentSec
+titleLabel.TextXAlignment = Enum.TextXAlignment.Left
+titleLabel.Text = "L3vel Reedemer"
+titleLabel.LayoutOrder = 1
+titleLabel.Parent = titleContainer
+
+local statusDot = Instance.new("Frame")
+statusDot.Size = UDim2.new(0, 8, 0, 8)
+statusDot.BackgroundColor3 = C.statusRed
+statusDot.BorderSizePixel = 0
+statusDot.LayoutOrder = 2
+statusDot.Parent = titleContainer
+corner(statusDot, UDim.new(1, 0))
+
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.new(0, 26, 0, 20)
+minBtn.AnchorPoint = Vector2.new(1, 0.5)
+minBtn.Position = UDim2.new(1, -8, 0.5, 0)
+minBtn.BackgroundColor3 = C.bg2
+minBtn.BorderSizePixel = 0
+minBtn.Font = Enum.Font.Gotham
+minBtn.TextSize = 14
+minBtn.TextColor3 = C.accentSec
+minBtn.Text = "-"
+minBtn.Parent = titleBar
+corner(minBtn, UDim.new(0, 5))
+stroke(minBtn, C.border, 1)
+addPressEffect(minBtn, minBtn, C.bg2)
+
+local lockBtn = Instance.new("TextButton")
+lockBtn.Size = UDim2.new(0, 26, 0, 20)
+lockBtn.AnchorPoint = Vector2.new(1, 0.5)
+lockBtn.Position = UDim2.new(1, -38, 0.5, 0)
+lockBtn.BackgroundColor3 = C.bg2
+lockBtn.BorderSizePixel = 0
+lockBtn.Font = Enum.Font.Gotham
+lockBtn.TextSize = 12
+lockBtn.Text = "🔓"
+lockBtn.Parent = titleBar
+corner(lockBtn, UDim.new(0, 5))
+stroke(lockBtn, C.border, 1)
+addPressEffect(lockBtn, lockBtn, C.bg2)
+
+local tabBar = Instance.new("Frame")
+tabBar.Position = UDim2.new(0, 0, 0, TITLE_H)
+tabBar.Size = UDim2.new(1, 0, 0, TABBAR_H)
+tabBar.BackgroundTransparency = 1
+tabBar.Parent = mainFrame
+
+local tabLayout = Instance.new("UIListLayout")
+tabLayout.FillDirection = Enum.FillDirection.Horizontal
+tabLayout.Padding = UDim.new(0, 8)
+tabLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+tabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+tabLayout.Parent = tabBar
+
+local function makeTabButton(text, order)
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.new(0.45, -4, 0, 26)
+	btn.LayoutOrder = order
+	btn.BackgroundColor3 = C.bg2
+	btn.BorderSizePixel = 0
+	btn.Font = Enum.Font.Gotham
+	btn.TextSize = 12
+	btn.TextColor3 = C.textMuted
+	btn.Text = text
+	btn.Parent = tabBar
+	corner(btn, UDim.new(0, 6))
+	stroke(btn, C.border, 1)
+	return btn
+end
+
+local tabMainBtn = makeTabButton("Main", 1)
+local tabLogBtn = makeTabButton("Log", 2)
+
+local contentFrame = Instance.new("Frame")
+contentFrame.Position = UDim2.new(0, 0, 0, TITLE_H + TABBAR_H)
+contentFrame.Size = UDim2.new(1, 0, 1, -(TITLE_H + TABBAR_H))
+contentFrame.BackgroundTransparency = 1
+contentFrame.Parent = mainFrame
+
+local page1 = Instance.new("Frame")
+page1.Size = UDim2.new(1, 0, 1, 0)
+page1.BackgroundTransparency = 1
+page1.Parent = contentFrame
+
+local page1Layout = Instance.new("UIListLayout")
+page1Layout.Padding = UDim.new(0, ROW_GAP)
+page1Layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+page1Layout.SortOrder = Enum.SortOrder.LayoutOrder
+page1Layout.Parent = page1
+
+local page1Padding = Instance.new("UIPadding")
+page1Padding.PaddingLeft = UDim.new(0, 10)
+page1Padding.PaddingRight = UDim.new(0, 10)
+page1Padding.PaddingTop = UDim.new(0, 10)
+page1Padding.PaddingBottom = UDim.new(0, 10)
+page1Padding.Parent = page1
+
+local page2 = Instance.new("Frame")
+page2.Size = UDim2.new(1, 0, 1, 0)
+page2.BackgroundTransparency = 1
+page2.Visible = false
+page2.Parent = contentFrame
+
+local page2Padding = Instance.new("UIPadding")
+page2Padding.PaddingLeft = UDim.new(0, 10)
+page2Padding.PaddingRight = UDim.new(0, 10)
+page2Padding.PaddingTop = UDim.new(0, 10)
+page2Padding.PaddingBottom = UDim.new(0, 10)
+page2Padding.Parent = page2
+
+local statusScroll = Instance.new("ScrollingFrame")
+statusScroll.Size = UDim2.new(1, 0, 1, -30)
+statusScroll.BackgroundColor3 = C.bg3
+statusScroll.BackgroundTransparency = 0.2
+statusScroll.BorderSizePixel = 0
+statusScroll.ScrollBarThickness = 3
+statusScroll.ScrollBarImageColor3 = C.accent
+statusScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+statusScroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+statusScroll.Parent = page2
+corner(statusScroll, UDim.new(0, 5))
+stroke(statusScroll, C.border, 1)
+
+local statusScrollLayout = Instance.new("UIListLayout")
+statusScrollLayout.Padding = UDim.new(0, 2)
+statusScrollLayout.Parent = statusScroll
+
+local statusScrollPad = Instance.new("UIPadding")
+statusScrollPad.PaddingLeft = UDim.new(0, 4)
+statusScrollPad.PaddingTop = UDim.new(0, 4)
+statusScrollPad.Parent = statusScroll
+statusScrollRef = statusScroll
+
+local clearLogBtn = Instance.new("TextButton")
+clearLogBtn.Size = UDim2.new(1, 0, 0, 24)
+clearLogBtn.Position = UDim2.new(0, 0, 1, -24)
+clearLogBtn.BackgroundColor3 = C.bg2
+clearLogBtn.Font = Enum.Font.Gotham
+clearLogBtn.TextSize = 11
+clearLogBtn.TextColor3 = C.textMuted
+clearLogBtn.Text = "Clear Log"
+clearLogBtn.Parent = page2
+corner(clearLogBtn, UDim.new(0, 5))
+stroke(clearLogBtn, C.border, 1)
+addPressEffect(clearLogBtn, clearLogBtn, C.bg2)
+
+clearLogBtn.MouseButton1Click:Connect(function()
+	clearLogUI()
+	logStatus("Log limpiado", false)
+end)
+
+-- FILA 1: Start Button
+local startRow = Instance.new("Frame")
+startRow.Size = UDim2.new(1, 0, 0, ROW_H)
+startRow.BackgroundColor3 = C.bg2
+startRow.LayoutOrder = 1
+startRow.Parent = page1
+corner(startRow, UDim.new(0, 7))
+stroke(startRow, C.border, 1)
+
+local startBtn = Instance.new("TextButton")
+startBtn.Size = UDim2.new(1, 0, 1, 0)
+startBtn.BackgroundTransparency = 1
+startBtn.Font = Enum.Font.Gotham
+startBtn.TextSize = 13
+startBtn.TextColor3 = C.textPri
+startBtn.Text = "Start [OFF]"
+startBtn.Parent = startRow
+addPressEffect(startBtn, startRow, C.bg2)
+
+startBtn.MouseButton1Click:Connect(function()
+	isScanning = not isScanning
+	if isScanning then
+		startBtn.Text = "Start [ON]"
+		statusDot.BackgroundColor3 = C.statusGreen
+		collectBuf = {}
+		logStatus("Escáner INICIADO", false)
+	else
+		startBtn.Text = "Start [OFF]"
+		statusDot.BackgroundColor3 = C.statusRed
+		collectBuf = {}
+		logStatus("Escáner DETENIDO", false)
+	end
+end)
+
+-- FILA 2: Combine & Reedem
+local combineRow = Instance.new("Frame")
+combineRow.Size = UDim2.new(1, 0, 0, ROW_H)
+combineRow.BackgroundColor3 = C.bg2
+combineRow.LayoutOrder = 2
+combineRow.Parent = page1
+corner(combineRow, UDim.new(0, 7))
+stroke(combineRow, C.border, 1)
+
+local combineBtn = Instance.new("TextButton")
+combineBtn.Size = UDim2.new(1, 0, 1, 0)
+combineBtn.BackgroundTransparency = 1
+combineBtn.Font = Enum.Font.Gotham
+combineBtn.TextSize = 13
+combineBtn.TextColor3 = C.textPri
+combineBtn.Text = "Combine & Reedem [OFF]"
+combineBtn.Parent = combineRow
+addPressEffect(combineBtn, combineRow, C.bg2)
+
+combineBtn.MouseButton1Click:Connect(function()
+	combineEnabled = not combineEnabled
+	if combineEnabled then
+		combineBtn.Text = "Combine & Reedem [ON]"
+		logStatus("Combine & Reedem ACTIVADO", false)
+	else
+		combineBtn.Text = "Combine & Reedem [OFF]"
+		logStatus("Combine & Reedem DESACTIVADO", false)
+	end
+end)
+
+-- FILA 3: Auto Riddle
+local autoRiddleRow = Instance.new("Frame")
+autoRiddleRow.Size = UDim2.new(1, 0, 0, ROW_H)
+autoRiddleRow.BackgroundColor3 = C.bg2
+autoRiddleRow.LayoutOrder = 3
+autoRiddleRow.Parent = page1
+corner(autoRiddleRow, UDim.new(0, 7))
+stroke(autoRiddleRow, C.border, 1)
+
+local autoRiddleBtn = Instance.new("TextButton")
+autoRiddleBtn.Size = UDim2.new(1, 0, 1, 0)
+autoRiddleBtn.BackgroundTransparency = 1
+autoRiddleBtn.Font = Enum.Font.Gotham
+autoRiddleBtn.TextSize = 13
+autoRiddleBtn.TextColor3 = C.textPri
+autoRiddleBtn.Text = "Auto riddle [OFF]"
+autoRiddleBtn.Parent = autoRiddleRow
+addPressEffect(autoRiddleBtn, autoRiddleRow, C.bg2)
+
+autoRiddleBtn.MouseButton1Click:Connect(function()
+	autoRiddleEnabled = not autoRiddleEnabled
+	if autoRiddleEnabled then
+		autoRiddleBtn.Text = "Auto riddle [ON]"
+	else
+		autoRiddleBtn.Text = "Auto riddle [OFF]"
+	end
+	setAutoRiddleEnabled(autoRiddleEnabled, false)
+end)
+
+-- FILA 4: Capture Settings
+local captureRow = Instance.new("Frame")
+captureRow.Size = UDim2.new(1, 0, 0, ROW_H)
+captureRow.BackgroundColor3 = C.bg2
+captureRow.LayoutOrder = 4
+captureRow.Parent = page1
+corner(captureRow, UDim.new(0, 7))
+stroke(captureRow, C.border, 1)
+
+local captureLabel = Instance.new("TextLabel")
+captureLabel.Size = UDim2.new(1, -60, 1, 0)
+captureLabel.Position = UDim2.new(0, 12, 0, 0)
+captureLabel.BackgroundTransparency = 1
+captureLabel.Font = Enum.Font.Gotham
+captureLabel.TextSize = 12
+captureLabel.TextColor3 = C.textPri
+captureLabel.TextXAlignment = Enum.TextXAlignment.Left
+captureLabel.Text = "Submit Code After"
+captureLabel.Parent = captureRow
+
+local captureBox = Instance.new("TextBox")
+captureBox.AnchorPoint = Vector2.new(1, 0.5)
+captureBox.Position = UDim2.new(1, -10, 0.5, 0)
+captureBox.Size = UDim2.new(0, 40, 0, 20)
+captureBox.BackgroundColor3 = C.inputBg
+captureBox.Font = Enum.Font.GothamBold
+captureBox.TextSize = 12
+captureBox.TextColor3 = C.accentSec
+captureBox.Text = tostring(captureCount)
+captureBox.Parent = captureRow
+corner(captureBox, UDim.new(0, 5))
+stroke(captureBox, C.border, 1)
+
+captureBox.FocusLost:Connect(function()
+	local n = tonumber(captureBox.Text:match("%d+")) or 1
+	captureCount = n
+	cfg.captureCount = n
+	captureBox.Text = tostring(n)
+	saveConfig()
+end)
+
+-- FILA 5: Discord Row
+local discordRow = Instance.new("Frame")
+discordRow.Size = UDim2.new(1, 0, 0, ROW_H)
+discordRow.BackgroundColor3 = C.bg2
+discordRow.LayoutOrder = 5
+discordRow.Parent = page1
+corner(discordRow, UDim.new(0, 7))
+stroke(discordRow, C.border, 1)
+
+local discordBtn = Instance.new("TextButton")
+discordBtn.Size = UDim2.new(1, 0, 1, 0)
+discordBtn.BackgroundTransparency = 1
+discordBtn.Font = Enum.Font.Gotham
+discordBtn.TextSize = 13
+discordBtn.TextColor3 = C.textPri
+discordBtn.Text = "Copy Discord"
+discordBtn.Parent = discordRow
+addPressEffect(discordBtn, discordRow, C.bg2)
+
+discordBtn.MouseButton1Click:Connect(function()
+	if setclipboard then
+		setclipboard("https://discord.gg/MAGvt2eEHe")
+		logStatus("Enlace de Discord copiado", false)
+	end
+end)
+
+local isMinimized = cfg.minimized == true
+local currentTab = (cfg.activeTab == 2) and 2 or 1
+
+local function currentTabHeight()
+	return currentTab == 1 and FULL_H_MAIN or FULL_H_LOG
+end
+
+local function applyLayout(instant)
+	local targetH = isMinimized and MIN_H or currentTabHeight()
+	contentFrame.Visible = not isMinimized
+	tabBar.Visible = not isMinimized
+	minBtn.Text = isMinimized and "+" or "-"
+	if instant then
+		mainFrame.Size = UDim2.new(0, 310, 0, targetH)
+	else
+		TweenService:Create(mainFrame, C.tweenMed, { Size = UDim2.new(0, 310, 0, targetH) }):Play()
+	end
+end
+
+local function setActiveTab(idx)
+	currentTab = idx
+	page1.Visible = (idx == 1)
+	page2.Visible = (idx == 2)
+	tabMainBtn.BackgroundColor3 = idx == 1 and C.accent or C.bg2
+	tabLogBtn.BackgroundColor3 = idx == 2 and C.accent or C.bg2
+	tabMainBtn.TextColor3 = idx == 1 and C.activeTabText or C.textMuted
+	tabLogBtn.TextColor3 = idx == 2 and C.activeTabText or C.textMuted
+end
+
+addPressEffect(tabMainBtn, tabMainBtn, function() return currentTab == 1 and C.accent or C.bg2 end)
+addPressEffect(tabLogBtn, tabLogBtn, function() return currentTab == 2 and C.accent or C.bg2 end)
+setActiveTab(currentTab)
+applyLayout(true)
+setAutoRiddleEnabled(false, true)
+
+tabMainBtn.MouseButton1Click:Connect(function()
+	if currentTab == 1 then return end
+	setActiveTab(1)
+	cfg.activeTab = 1
+	applyLayout(false)
+	saveConfig()
+end)
+
+tabLogBtn.MouseButton1Click:Connect(function()
+	if currentTab == 2 then return end
+	setActiveTab(2)
+	cfg.activeTab = 2
+	applyLayout(false)
+	saveConfig()
+end)
+
+minBtn.MouseButton1Click:Connect(function()
+	isMinimized = not isMinimized
+	cfg.minimized = isMinimized
+	applyLayout(false)
+	saveConfig()
+end)
+
+lockBtn.MouseButton1Click:Connect(function()
+	isLocked = not isLocked
+	lockBtn.Text = isLocked and "🔒" or "🔓"
+	logStatus(isLocked and "Menú Bloqueado" or "Menú Desbloqueado", false)
+end)
+
+-- ──────────────────────────────────────────────────
+-- LÓGICA DE ARRASTRE SEGURO Y ESTABLE
+-- ──────────────────────────────────────────────────
+local dragging = false
+local dragStart = Vector3.zero
+local startPos = UDim2.new(0, 0, 0, 0)
+local activeInput = nil
+
+titleBar.InputBegan:Connect(function(input)
+	if isLocked then return end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		startPos = mainFrame.Position
+		activeInput = input
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+				activeInput = nil
+				cfg.posX = mainFrame.Position.X.Offset
+				cfg.posY = mainFrame.Position.Y.Offset
+				saveConfig()
+			end
+		end)
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if not dragging or isLocked then return end
+	if input == activeInput or input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+		local delta = input.Position - dragStart
+		mainFrame.Position = UDim2.new(
+			startPos.X.Scale,
+			startPos.X.Offset + delta.X,
+			startPos.Y.Scale,
+			startPos.Y.Offset + delta.Y
+		)
+	end
+end)
+
+print("L3vel Reedemer cargado correctamente")
+logStatus("L3vel Reedemer cargado con éxito", false)
