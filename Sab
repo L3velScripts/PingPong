@@ -1,0 +1,352 @@
+local Players = game:GetService("Players") 
+local UserInputService = game:GetService("UserInputService") 
+local player = Players.LocalPlayer 
+
+-- Control de Re-ejecución (Clean Up de GUIs anteriores) 
+local isResetting = false 
+local oldGui = player:WaitForChild("PlayerGui"):FindFirstChild("L3velPingPong") 
+local oldNotif = player:WaitForChild("PlayerGui"):FindFirstChild("PingPongNotif") 
+if oldGui then 	
+    oldGui:Destroy() 	
+    isResetting = true 
+end 
+if oldNotif then 	
+    oldNotif:Destroy() 
+end 
+
+-- Limpieza de hilos de Auto Buy previos 
+if getgenv and getgenv().L3velPingPongLoop then 	
+    getgenv().L3velPingPongLoop = false 	
+    task.wait(0.1) 
+end 
+getgenv().L3velPingPongLoop = true 
+
+-- ScreenGui Principal 
+local screenGui = Instance.new("ScreenGui") 
+screenGui.Name = "L3velPingPong" 
+screenGui.ResetOnSpawn = false 
+screenGui.Enabled = true 
+screenGui.Parent = player:WaitForChild("PlayerGui") 
+
+-- Border Frame 
+local borderFrame = Instance.new("Frame") 
+borderFrame.Size = UDim2.new(0, 230, 0, 190) 
+borderFrame.Position = UDim2.new(0.5, -115, 0.5, -95) 
+borderFrame.BackgroundColor3 = Color3.fromRGB(0, 40, 80) 
+borderFrame.BorderSizePixel = 0 
+borderFrame.Active = true 
+borderFrame.Parent = screenGui 
+
+local borderCorner = Instance.new("UICorner") 
+borderCorner.CornerRadius = UDim.new(0, 17) 
+borderCorner.Parent = borderFrame 
+
+-- Main Frame 
+local mainFrame = Instance.new("Frame") 
+mainFrame.Size = UDim2.new(0, 224, 0, 184) 
+mainFrame.Position = UDim2.new(0.5, -112, 0.5, -92) 
+mainFrame.BackgroundColor3 = Color3.fromRGB(20, 20, 20) 
+mainFrame.BorderSizePixel = 0 
+mainFrame.Active = true 
+mainFrame.Parent = borderFrame 
+
+local corner = Instance.new("UICorner") 
+corner.CornerRadius = UDim.new(0, 15) 
+corner.Parent = mainFrame 
+
+-- Title Container 
+local titleContainer = Instance.new("Frame") 
+titleContainer.Size = UDim2.new(1, 0, 0, 42) 
+titleContainer.BackgroundTransparency = 1 
+titleContainer.Parent = mainFrame 
+
+local title = Instance.new("TextLabel") 
+title.Size = UDim2.new(0.68, 0, 1, 0) 
+title.Position = UDim2.new(0, 12, 0, 0) 
+title.Text = "L3vel-Ping-Pong" 
+title.Font = Enum.Font.GothamBold 
+title.TextSize = 19 
+title.BackgroundTransparency = 1 
+title.TextColor3 = Color3.fromRGB(255, 255, 255) 
+title.TextStrokeColor3 = Color3.fromRGB(0, 100, 200) 
+title.TextStrokeTransparency = 0 
+title.TextXAlignment = Enum.TextXAlignment.Left 
+title.Parent = titleContainer 
+
+local lockBtn = Instance.new("TextButton") 
+lockBtn.Size = UDim2.new(0, 36, 0, 36) 
+lockBtn.Position = UDim2.new(1, -44, 0.5, -18) 
+lockBtn.BackgroundTransparency = 1 
+lockBtn.Text = "🔓" 
+lockBtn.TextSize = 26 
+lockBtn.TextColor3 = Color3.fromRGB(255, 255, 255) 
+lockBtn.Font = Enum.Font.GothamBold 
+lockBtn.Parent = titleContainer 
+
+local locked = false 
+lockBtn.MouseButton1Click:Connect(function() 	
+    locked = not locked 	
+    lockBtn.Text = locked and "🔒" or "🔓" 
+end) 
+
+local function createButton(name, pos, color) 	
+    local btn = Instance.new("TextButton") 	
+    btn.Size = UDim2.new(0, 194, 0, 42) 	
+    btn.Position = pos 	
+    btn.BackgroundColor3 = color 	
+    btn.Text = name 	
+    btn.TextColor3 = Color3.new(1, 1, 1) 	
+    btn.Font = Enum.Font.GothamSemibold 	
+    btn.TextSize = 14 	
+    btn.Parent = mainFrame 	 	
+    local btnCorner = Instance.new("UICorner") 	
+    btnCorner.CornerRadius = UDim.new(0, 8) 	
+    btnCorner.Parent = btn 	
+    return btn 
+end 
+
+local autoBuyBtn = createButton("Auto Buy: OFF", UDim2.new(0.5, -97, 0, 46), Color3.fromRGB(40, 40, 40)) 
+local anchoredBtn = createButton("Anchored: OFF", UDim2.new(0.5, -97, 0, 96), Color3.fromRGB(40, 40, 40)) 
+
+local discordBtn = Instance.new("TextButton") 
+discordBtn.Size = UDim2.new(1, 0, 0, 24) 
+discordBtn.Position = UDim2.new(0, 0, 0, 148) 
+discordBtn.Text = "discord.gg/eQTgZFrAxr" 
+discordBtn.Font = Enum.Font.GothamBold 
+discordBtn.TextSize = 14 
+discordBtn.BackgroundTransparency = 1 
+discordBtn.TextColor3 = Color3.fromRGB(255, 255, 255) 
+discordBtn.TextStrokeColor3 = Color3.fromRGB(0, 120, 255) 
+discordBtn.TextStrokeTransparency = 0.5 
+discordBtn.TextXAlignment = Enum.TextXAlignment.Center 
+discordBtn.Parent = mainFrame 
+
+discordBtn.MouseButton1Click:Connect(function() 	
+    if setclipboard then 		
+        setclipboard("https://discord.gg/eQTgZFrAxr") 		
+        discordBtn.Text = "¡Copiado!" 		
+        discordBtn.TextColor3 = Color3.fromRGB(0, 255, 100) 		
+        task.delay(1.5, function() 			
+            discordBtn.Text = "discord.gg/eQTgZFrAxr" 			
+            discordBtn.TextColor3 = Color3.fromRGB(255, 255, 255) 		
+        end) 	
+    end 
+end) 
+
+local dragging = false 
+local dragStartPos, frameStartPos = nil, nil 
+local function startDrag(input) 	
+    if locked then return end 	
+    dragging = true 	
+    dragStartPos = input.Position 	
+    frameStartPos = borderFrame.Position 
+end 
+
+local function updateDrag(input) 	
+    if not dragging or locked then return end 	
+    local delta = input.Position - dragStartPos 	
+    borderFrame.Position = UDim2.new(frameStartPos.X.Scale, frameStartPos.X.Offset + delta.X, frameStartPos.Y.Scale, frameStartPos.Y.Offset + delta.Y) 
+end 
+
+local function endDrag() 	
+    dragging = false 
+end 
+
+title.InputBegan:Connect(function(input) 	
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then 		
+        startDrag(input) 	
+    end 
+end) 
+
+UserInputService.InputChanged:Connect(updateDrag) 
+UserInputService.InputEnded:Connect(endDrag) 
+
+local guiVisible = true 
+player.Chatted:Connect(function(msg) 	
+    if msg:lower() == "/level" then 		
+        guiVisible = not guiVisible 		
+        screenGui.Enabled = guiVisible 	
+    end 
+end) 
+
+local allowedActions = {"purchase", "compra"} 
+local function isNearPlayer(prompt, hrp) 	
+    local parent = prompt.Parent 	
+    if not parent then return false end 	 	
+    local pos = nil 	
+    if parent:IsA("BasePart") then 		
+        pos = parent.Position 	
+    elseif parent:IsA("Attachment") then 		
+        pos = parent.WorldPosition 	
+    elseif parent:IsA("Model") then 		
+        pos = parent:GetPivot().Position 	
+    else 		
+        local part = parent:FindFirstChildWhichIsA("BasePart", true) 		
+        if part then pos = part.Position end 	
+    end 	 	
+    if not pos then return false end 	
+    local maxDist = (prompt.MaxActivationDistance and prompt.MaxActivationDistance > 0) and prompt.MaxActivationDistance or 7 	
+    return (pos - hrp.Position).Magnitude <= maxDist 
+end 
+
+local autoBuyActive = false 
+local activePrompts = {} 
+
+local function registerPrompt(prompt) 	
+    if prompt:IsA("ProximityPrompt") then 		
+        activePrompts[prompt] = true 	
+    end 
+end 
+
+for _, descendant in ipairs(workspace:GetDescendants()) do 	
+    registerPrompt(descendant) 
+end 
+
+workspace.DescendantAdded:Connect(registerPrompt) 
+workspace.DescendantRemoving:Connect(function(descendant) 	
+    if activePrompts[descendant] then 		
+        activePrompts[descendant] = nil 	
+    end 
+end) 
+
+task.spawn(function() 	
+    while getgenv().L3velPingPongLoop do 		
+        task.wait(0.2) -- Intervalo optimizado para eliminar el lag y sobrecarga del hilo principal
+        if not autoBuyActive then continue end 		
+         		
+        local char = player.Character 		
+        local hrp = char and char:FindFirstChild("HumanoidRootPart") 		
+        if not hrp then continue end 		
+         		
+        for prompt in pairs(activePrompts) do 			
+            if not prompt or not prompt.Parent then 				
+                activePrompts[prompt] = nil 				
+                continue 			
+            end 			
+             			
+            if prompt.Enabled then 				
+                local actionText = string.lower(prompt.ActionText or "") 				
+                local isAllowed = false 				
+                for _, allowed in ipairs(allowedActions) do 					
+                    if actionText:find(allowed) then 						
+                        isAllowed = true 						
+                        break 					
+                    end 				
+                end 				
+                 				
+                if isAllowed and isNearPlayer(prompt, hrp) then 					
+                    prompt.HoldDuration = 0 					
+                    if not prompt:GetAttribute("AutoFired") then 						
+                        prompt:SetAttribute("AutoFired", true) 						
+                         						
+                        task.spawn(function() 							
+                            pcall(function() 								
+                                if fireproximityprompt then 									
+                                    fireproximityprompt(prompt) 								
+                                else 									
+                                    prompt:InputHoldBegin() 									
+                                    prompt:InputHoldEnd() 								
+                                end 							
+                            end) 							
+                            task.wait(0.15) 							
+                            if prompt and prompt.Parent then 								
+                                prompt:SetAttribute("AutoFired", false) 							
+                            end 						
+                        end) 					
+                    end 				
+                end 			
+            end 		
+        end 	
+    end 
+end) 
+
+autoBuyBtn.MouseButton1Click:Connect(function() 	
+    autoBuyActive = not autoBuyActive 	
+    autoBuyBtn.Text = autoBuyActive and "Auto Buy: ON" or "Auto Buy: OFF" 	
+    autoBuyBtn.BackgroundColor3 = autoBuyActive and Color3.fromRGB(0, 100, 200) or Color3.fromRGB(40, 40, 40) 
+end) 
+
+anchoredBtn.MouseButton1Click:Connect(function() 	
+    local anchored = anchoredBtn.Text == "Anchored: OFF" 	
+    anchoredBtn.Text = anchored and "Anchored: ON" or "Anchored: OFF" 	
+    anchoredBtn.BackgroundColor3 = anchored and Color3.fromRGB(0, 100, 200) or Color3.fromRGB(40, 40, 40) 	
+    local char = player.Character 	
+    if char then 		
+        for _, part in pairs(char:GetDescendants()) do 			
+            if part:IsA("BasePart") then part.Anchored = anchored end 		
+        end 	
+    end 
+end) 
+
+local function showNotification(messageText) 	
+    local notifGui = Instance.new("ScreenGui") 	
+    notifGui.Name = "PingPongNotif" 	
+    notifGui.ResetOnSpawn = false 	
+    notifGui.Parent = player:WaitForChild("PlayerGui") 	
+     	
+    local frameWidth = 260 	
+    local frameHeight = 58 	
+    local targetY = 0.65 	
+     	
+    local frame = Instance.new("Frame") 	
+    frame.Size = UDim2.new(0, frameWidth, 0, frameHeight) 	
+    frame.Position = UDim2.new(1, 0, targetY, 0) 	
+    frame.BackgroundColor3 = Color3.fromRGB(15, 15, 15) 	
+    frame.BorderSizePixel = 0 	
+    frame.Parent = notifGui 	
+     	
+    local corner = Instance.new("UICorner") 	
+    corner.CornerRadius = UDim.new(0, 12) 	
+    corner.Parent = frame 	
+     	
+    local stroke = Instance.new("UIStroke") 	
+    stroke.Color = Color3.fromRGB(0, 140, 255) 	
+    stroke.Thickness = 2 	
+    stroke.Parent = frame 	
+     	
+    local icon = Instance.new("TextLabel") 	
+    icon.Size = UDim2.new(0, 36, 0, 36) 	
+    icon.Position = UDim2.new(0, 10, 0.5, -18) 	
+    icon.BackgroundTransparency = 1 	
+    icon.Text = "🏓" 	
+    icon.TextSize = 28 	
+    icon.Parent = frame 	
+     	
+    local titleLbl = Instance.new("TextLabel") 	
+    titleLbl.Size = UDim2.new(1, -60, 0, 20) 	
+    titleLbl.Position = UDim2.new(0, 56, 0, 9) 	
+    titleLbl.Text = "Level Ping Pong" 	
+    titleLbl.Font = Enum.Font.GothamBold 	
+    titleLbl.TextSize = 16 	
+    titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255) 	
+    titleLbl.TextXAlignment = Enum.TextXAlignment.Left 	
+    titleLbl.BackgroundTransparency = 1 	
+    titleLbl.Parent = frame 	
+     	
+    local descLbl = Instance.new("TextLabel") 	
+    descLbl.Size = UDim2.new(1, -60, 0, 16) 	
+    descLbl.Position = UDim2.new(0, 56, 0, 30) 	
+    descLbl.Text = messageText 	
+    descLbl.Font = Enum.Font.Gotham 	
+    descLbl.TextSize = 11 	
+    descLbl.TextColor3 = Color3.fromRGB(180, 180, 180) 	
+    descLbl.TextXAlignment = Enum.TextXAlignment.Left 	
+    descLbl.BackgroundTransparency = 1 	
+    descLbl.Parent = frame 	
+     	
+    frame:TweenPosition(UDim2.new(1, -frameWidth, targetY, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, 0.4, true) 	
+     	
+    task.delay(5, function() 		
+        if frame and frame.Parent then 			
+            frame:TweenPosition(UDim2.new(1, 0, targetY, 0), Enum.EasingDirection.In, Enum.EasingStyle.Quart, 0.4, true) 			
+            task.wait(0.4) 			
+            notifGui:Destroy() 		
+        end 	
+    end) 
+end 
+
+if isResetting then 	
+    showNotification("Menu successfully reset") 
+else 	
+    showNotification("Ping pong level successfully executed") 
+end
